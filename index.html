@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>登山赛车 · Hill Climb Racing</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Main 2D Game Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Loading Splash -->
+    <div id="loading-overlay" class="overlay-backdrop">
+      <div class="loading-card">
+        <div class="logo-stack">
+          <div class="logo-main">登山赛车</div>
+          <div class="logo-sub">HILL CLIMB RACING</div>
+        </div>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div id="loading-text" class="loading-text">正在加载赛车与地形贴图...</div>
+      </div>
+    </div>
+
+    <!-- In-Game HUD (Visible while Playing / Paused / Game Over) -->
+    <div id="hud-layer" class="hidden">
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <!-- Top-Left: Fuel & Coins -->
+        <div class="hud-left">
+          <div id="fuel-widget" class="fuel-widget">
+            <img src="assets/sprites/fuel_can.png" alt="Fuel" class="hud-icon-fuel" />
+            <div class="fuel-bar-shell">
+              <div id="fuel-bar-fill" class="fuel-bar-fill"></div>
+              <span id="fuel-low-tag" class="fuel-low-tag hidden">LOW FUEL!</span>
+            </div>
+          </div>
+
+          <div class="coin-pill hud-coin-pill">
+            <img src="assets/sprites/gold_coin.png" alt="Coin" class="hud-icon-coin" />
+            <span id="hud-coins">500</span>
+          </div>
+        </div>
+
+        <!-- Top-Center: Distance Meter -->
+        <div class="hud-center">
+          <div class="distance-card">
+            <div id="hud-distance" class="distance-val">0m</div>
+            <div id="hud-best" class="distance-best">最佳 0m</div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Controls -->
+        <div class="hud-right">
+          <button id="btn-mute" class="hud-circle-btn" title="静音 / 开启音效" aria-label="音效开关"></button>
+          <button id="btn-quick-restart" class="hud-circle-btn" title="重新开始 (R)" aria-label="重新开始">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <button id="btn-pause" class="hud-circle-btn" title="暂停 (P / Esc)" aria-label="暂停">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Controls: Brake Pedal, Twin Analog Gauges, Gas Pedal -->
+      <div class="hud-bottom">
+        <button id="pedal-brake" class="pedal pedal-brake" aria-label="刹车 / 后退">
+          <span class="pedal-screw tl"></span>
+          <span class="pedal-screw tr"></span>
+          <span class="pedal-title">BRAKE</span>
+          <span class="pedal-ribs"></span>
+          <span class="pedal-key">A / ←</span>
+          <span class="pedal-screw bl"></span>
+          <span class="pedal-screw br"></span>
+        </button>
+
+        <div class="gauges-cluster">
+          <div class="gauge-wrap">
+            <canvas id="gauge-rpm" class="gauge-canvas"></canvas>
+          </div>
+          <div class="gauge-wrap">
+            <canvas id="gauge-boost" class="gauge-canvas"></canvas>
+          </div>
+        </div>
+
+        <button id="pedal-gas" class="pedal pedal-gas" aria-label="油门 / 加速">
+          <span class="pedal-screw tl"></span>
+          <span class="pedal-screw tr"></span>
+          <span class="pedal-title">GAS</span>
+          <span class="pedal-ribs"></span>
+          <span class="pedal-key">D / →</span>
+          <span class="pedal-screw bl"></span>
+          <span class="pedal-screw br"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Menu / Garage Overlay -->
+    <div id="menu-overlay" class="menu-overlay hidden">
+      <div class="menu-topbar">
+        <div class="menu-brand">
+          <span class="brand-cn">登山赛车</span>
+          <span class="brand-en">HILL CLIMB RACING</span>
+        </div>
+        <div class="menu-topbar-right">
+          <div class="coin-pill menu-coin-pill">
+            <img src="assets/sprites/gold_coin.png" alt="Coins" class="hud-icon-coin" />
+            <span id="menu-coins">500</span>
+          </div>
+          <button id="menu-btn-mute" class="hud-circle-btn" title="音效开关" aria-label="音效开关"></button>
+        </div>
+      </div>
+
+      <div class="menu-spacer">
+        <!-- Shows the live rendered vehicle sitting on the actual selected stage hill! -->
+        <div class="live-stage-badge">
+          <span id="live-stage-label">田园乡村</span> · <span id="live-vehicle-label">越野吉普</span>
+        </div>
+      </div>
+
+      <div class="garage-dock">
+        <div class="dock-header">
+          <div class="dock-tabs">
+            <button class="dock-tab active" data-tab="stages">🏔️ 赛道 STAGE</button>
+            <button class="dock-tab" data-tab="vehicles">🚙 赛车 VEHICLE</button>
+            <button class="dock-tab" data-tab="tune">🔧 改装 TUNE</button>
+          </div>
+          <button id="btn-start-run" class="btn-hcr-start">
+            <span>开始飙车!</span>
+            <small>START ▶</small>
+          </button>
+        </div>
+
+        <div id="tab-stages" class="dock-panel active">
+          <div id="stages-grid" class="card-grid"></div>
+        </div>
+
+        <div id="tab-vehicles" class="dock-panel">
+          <div id="vehicles-grid" class="card-grid"></div>
+        </div>
+
+        <div id="tab-tune" class="dock-panel">
+          <div id="tune-grid" class="tune-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-overlay" class="overlay-backdrop hidden">
+      <div class="modal-card">
+        <h2 class="modal-title">游戏暂停</h2>
+        <p class="modal-tip">操作说明：按住 <b>D / →</b> 踩油门（空中后仰空翻），按住 <b>A / ←</b> 踩刹车（空中压头），或直接点击屏幕左右金属踏板。</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="btn-hcr btn-green">继续驾驶 ▶</button>
+          <button id="btn-pause-restart" class="btn-hcr btn-amber">重新开始 ↻</button>
+          <button id="btn-pause-menu" class="btn-hcr btn-red">返回车库 🏠</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Run Summary Modal -->
+    <div id="gameover-overlay" class="overlay-backdrop hidden">
+      <div class="modal-card summary-card">
+        <div id="go-badge" class="go-badge">DRIVER DOWN!</div>
+        <h2 id="go-title" class="modal-title">翻车撞头啦！</h2>
+        <div id="go-new-record" class="new-record-ribbon hidden">🏆 新纪录 NEW RECORD!</div>
+
+        <div class="summary-stats">
+          <div class="stat-row">
+            <span>本次行驶距离</span>
+            <strong id="go-distance">0m</strong>
+          </div>
+          <div class="stat-row">
+            <span>该赛道最高纪录</span>
+            <strong id="go-best">0m</strong>
+          </div>
+          <div class="stat-row highlight">
+            <span>本局获得金币</span>
+            <strong id="go-run-coins">+0</strong>
+          </div>
+          <div class="stat-row">
+            <span>特技空翻次数</span>
+            <strong id="go-flips">0 次</strong>
+          </div>
+          <div class="stat-row total">
+            <span>金库总余额</span>
+            <strong id="go-total-coins">0</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-retry" class="btn-hcr btn-green">再来一局 ↻</button>
+          <button id="btn-go-tune" class="btn-hcr btn-amber">改装升级 🔧</button>
+          <button id="btn-go-menu" class="btn-hcr btn-blue">换赛道 / 换车</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/stages.js"></script>
+  <script src="js/vehicles.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/terrain.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
